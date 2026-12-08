@@ -19,9 +19,15 @@ class PageProduits {
 class CatalogueApi {
   final _api = ApiClient.instance;
 
-  Future<PageProduits> fetchProducts({int page = 1, int perPage = 6, int? categoryId}) async {
+  Future<PageProduits> fetchProducts({
+    int page = 1,
+    int perPage = 6,
+    int? categoryId,
+    String recherche = '',
+  }) async {
     final filtre = categoryId == null ? '' : '&category=$categoryId';
-    final res = await _api.get('/products?per_page=$perPage&page=$page$filtre');
+    final texte = recherche.trim().isEmpty ? '' : '&search=${Uri.encodeQueryComponent(recherche.trim())}';
+    final res = await _api.get('/products?per_page=$perPage&page=$page$filtre$texte');
     final List data = jsonDecode(res.body);
     return PageProduits(
       produits: data.map((e) => Product.fromJson(e)).toList(),

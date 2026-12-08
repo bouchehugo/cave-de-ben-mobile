@@ -20,6 +20,8 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
 
   List<Category> _categories = [];
   int? _categorieChoisie;
+  String _recherche = '';
+  final _champRecherche = TextEditingController();
 
   final List<Product> _produits = [];
   int _page = 0;
@@ -79,7 +81,11 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
     if (_chargement || _page >= _totalPages) return;
     setState(() => _chargement = true);
     try {
-      final resultat = await _api.fetchProducts(page: _page + 1, categoryId: _categorieChoisie);
+      final resultat = await _api.fetchProducts(
+        page: _page + 1,
+        categoryId: _categorieChoisie,
+        recherche: _recherche,
+      );
       setState(() {
         _produits.addAll(resultat.produits);
         _page++;
@@ -98,6 +104,47 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
     if (id == _categorieChoisie) return;
     _categorieChoisie = id;
     _recharger();
+  }
+
+  void _rechercher(String texte) {
+    if (texte.trim() == _recherche) return;
+    _recherche = texte.trim();
+    _recharger();
+  }
+
+  @override
+  void dispose() {
+    _champRecherche.dispose();
+    super.dispose();
+  }
+
+  Widget _barreRecherche() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+      child: TextField(
+        controller: _champRecherche,
+        textInputAction: TextInputAction.search,
+        onSubmitted: _rechercher,
+        decoration: InputDecoration(
+          hintText: 'Rechercher un vin (ex. Chablis, rosé...)',
+          prefixIcon: const Icon(Icons.search),
+          suffixIcon: _recherche.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Effacer',
+                  icon: const Icon(Icons.close),
+                  onPressed: () {
+                    _champRecherche.clear();
+                    _rechercher('');
+                  },
+                ),
+          filled: true,
+          fillColor: Colors.white,
+          isDense: true,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
+        ),
+      ),
+    );
   }
 
   @override
@@ -120,6 +167,7 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
       ),
       body: Column(
         children: [
+          _barreRecherche(),
           if (_categories.isNotEmpty) _filtreCategories(),
           Expanded(child: _contenu()),
         ],
@@ -166,7 +214,7 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
         onRefresh: _recharger,
         child: ListView(children: const [
           SizedBox(height: 120),
-          Center(child: Text('Aucun vin dans cette catégorie pour le moment.')),
+          Center(child: Text('Aucun vin ne correspond pour le moment.')),
         ]),
       );
     }

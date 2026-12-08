@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -37,22 +38,33 @@ class ApiClient {
 
   /// GET sur la Store API. Renvoie la réponse brute (utile pour lire les en-têtes).
   Future<http.Response> get(String chemin) async {
-    final res = await _envoyer(() => http.get(Uri.parse('$store$chemin'), headers: _headers));
+    final res = await _envoyer(
+      () => http.get(Uri.parse('$store$chemin'), headers: _headers),
+      const Duration(seconds: 20),
+    );
     return res;
   }
 
   /// POST JSON sur la Store API. Renvoie le corps décodé.
+  ///
+  /// Délai plus long qu'en lecture : la commande (POST /checkout) enregistre la commande,
+  /// baisse le stock et envoie les e-mails avant de répondre, ce qui peut prendre du temps.
   Future<dynamic> post(String chemin, Map<String, dynamic> corps) async {
     final res = await _envoyer(
       () => http.post(Uri.parse('$store$chemin'), headers: _headers, body: jsonEncode(corps)),
+      const Duration(seconds: 60),
     );
     return jsonDecode(res.body);
   }
 
-  Future<http.Response> _envoyer(Future<http.Response> Function() requete) async {
+  Future<http.Response> _envoyer(Future<http.Response> Function() requete, Duration delai) async {
     final http.Response res;
     try {
-      res = await requete().timeout(const Duration(seconds: 15));
+      res = await requete().timeout(delai);
+    } on TimeoutException {
+      throw ApiException(
+        'La boutique met trop de temps à répondre. Vérifiez votre panier ou vos commandes avant de réessayer.',
+      );
     } catch (_) {
       throw ApiException('Impossible de joindre la boutique. Vérifiez la connexion.');
     }

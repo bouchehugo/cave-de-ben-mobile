@@ -28,6 +28,8 @@ class _ProduitScreenState extends State<ProduitScreen> {
       messages.showSnackBar(SnackBar(
         content: Text('Ajouté au panier (${panier.nbArticles} bouteille(s))'),
         duration: const Duration(seconds: 3),
+        // avec un bouton d'action, Flutter garde le message affiché tant qu'on ne le ferme pas
+        persist: false,
         action: SnackBarAction(label: 'Voir le panier', onPressed: _ouvrirPanier),
       ));
     } on ApiException catch (e) {
@@ -41,7 +43,8 @@ class _ProduitScreenState extends State<ProduitScreen> {
   /// Ouvre le panier en retirant d'abord le message « Ajouté au panier »,
   /// sinon il reste affiché par-dessus l'écran du panier.
   void _ouvrirPanier() {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    // clearSnackBars retire aussi les messages en file d'attente (plusieurs ajouts de suite)
+    ScaffoldMessenger.of(context).clearSnackBars();
     Navigator.push(context, MaterialPageRoute(builder: (_) => const PanierScreen()));
   }
 

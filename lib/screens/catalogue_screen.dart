@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/category.dart';
 import '../models/product.dart';
 import '../services/catalogue_api.dart';
+import '../services/panier_api.dart';
 import 'panier_screen.dart';
 import 'produit_screen.dart';
 
@@ -28,11 +29,30 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
   bool _chargement = false;
   String? _erreur;
 
+  /// Nombre de bouteilles dans le panier WooCommerce, affiché sur l'icône du panier.
+  int _nbBouteilles = 0;
+
   @override
   void initState() {
     super.initState();
     _chargerCategories();
     _recharger();
+    _majPanier();
+  }
+
+  Future<void> _majPanier() async {
+    try {
+      final panier = await PanierApi().lire();
+      if (mounted) setState(() => _nbBouteilles = panier.nbArticles);
+    } catch (_) {
+      // le badge est un plus : sans réponse de la boutique, on ne l'affiche pas
+    }
+  }
+
+  /// Ouvre un écran puis, au retour, remet le badge du panier à jour.
+  Future<void> _ouvrir(Widget ecran) async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => ecran));
+    _majPanier();
   }
 
   Future<void> _chargerCategories() async {
@@ -88,11 +108,13 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
         actions: [
           IconButton(
             tooltip: 'Panier',
-            icon: const Icon(Icons.shopping_cart_outlined),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const PanierScreen()),
+            icon: Badge(
+              isLabelVisible: _nbBouteilles > 0,
+              label: Text('$_nbBouteilles'),
+              backgroundColor: Theme.of(context).colorScheme.secondary,
+              child: const Icon(Icons.shopping_cart_outlined),
             ),
+            onPressed: () => _ouvrir(const PanierScreen()),
           ),
         ],
       ),
@@ -174,7 +196,10 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
                 childAspectRatio: 0.62,
               ),
               itemCount: _produits.length,
-              itemBuilder: (context, i) => _CarteProduit(product: _produits[i]),
+              itemBuilder: (context, i) => _CarteProduit(
+                product: _produits[i],
+                onTap: () => _ouvrir(ProduitScreen(product: _produits[i])),
+              ),
             ),
           ),
           SliverToBoxAdapter(
@@ -224,9 +249,10 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
 
 /// Une carte de la grille : image, nom, prix (barré si promo) ou « Rupture de stock ».
 class _CarteProduit extends StatelessWidget {
-  const _CarteProduit({required this.product});
+  const _CarteProduit({required this.product, required this.onTap});
 
   final Product product;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -234,10 +260,7 @@ class _CarteProduit extends StatelessWidget {
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => ProduitScreen(product: product)),
-        ),
+        onTap: onTap,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

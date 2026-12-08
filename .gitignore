@@ -46,3 +46,12 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Secrets : aucun fichier d'environnement ni clé de signature dans le dépôt
+.env
+.env.*
+!.env.example
+*.env
+android/key.properties
+*.jks
+*.keystore

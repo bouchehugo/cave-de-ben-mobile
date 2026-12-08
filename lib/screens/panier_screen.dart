@@ -44,7 +44,8 @@ class _PanierScreenState extends State<PanierScreen> {
       if (_panier == null) {
         setState(() => _erreur = e.message);
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
       }
     } finally {
       if (mounted) setState(() => _enCours = false);
@@ -60,9 +61,15 @@ class _PanierScreenState extends State<PanierScreen> {
   }
 
   Future<void> _commander() async {
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => const CommandeScreen()));
+    final panier = _panier;
+    if (panier == null) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => CommandeScreen(panierInitial: panier)),
+    );
+    if (!mounted) return;
     // au retour, le panier a peut-être été vidé par la commande
-    _executer(_api.lire);
+    await _executer(_api.lire);
   }
 
   @override
@@ -77,7 +84,9 @@ class _PanierScreenState extends State<PanierScreen> {
           Expanded(child: _contenu(panier)),
         ],
       ),
-      bottomNavigationBar: panier == null || panier.estVide ? null : _recapitulatif(panier),
+      bottomNavigationBar: panier == null || panier.estVide
+          ? null
+          : _recapitulatif(panier),
     );
   }
 
@@ -91,7 +100,10 @@ class _PanierScreenState extends State<PanierScreen> {
             children: [
               Text(_erreur!, textAlign: TextAlign.center),
               const SizedBox(height: 12),
-              FilledButton(onPressed: () => _executer(_api.lire), child: const Text('Réessayer')),
+              FilledButton(
+                onPressed: () => _executer(_api.lire),
+                child: const Text('Réessayer'),
+              ),
             ],
           ),
         ),
@@ -126,7 +138,9 @@ class _PanierScreenState extends State<PanierScreen> {
         border: Border(left: BorderSide(color: couleurs.secondary, width: 4)),
       ),
       child: Text(
-        reste > 0 ? 'Plus que ${euros(reste)} pour la livraison offerte' : 'Livraison offerte !',
+        reste > 0
+            ? 'Plus que ${euros(reste)} pour la livraison offerte'
+            : 'Livraison offerte !',
         style: TextStyle(color: couleurs.primary, fontWeight: FontWeight.bold),
       ),
     );
@@ -140,14 +154,24 @@ class _PanierScreenState extends State<PanierScreen> {
           children: [
             ligne.imageUrl == null
                 ? const Icon(Icons.wine_bar, size: 48)
-                : Image.network(ligne.imageUrl!, width: 56, height: 56, fit: BoxFit.cover),
+                : Image.network(
+                    ligne.imageUrl!,
+                    width: 56,
+                    height: 56,
+                    fit: BoxFit.cover,
+                  ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(ligne.nom, style: const TextStyle(fontWeight: FontWeight.w600)),
-                  Text('${euros(ligne.prixUnitaire)} x ${ligne.quantite} = ${euros(ligne.totalLigne)}'),
+                  Text(
+                    ligne.nom,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  Text(
+                    '${euros(ligne.prixUnitaire)} x ${ligne.quantite} = ${euros(ligne.totalLigne)}',
+                  ),
                   Row(
                     children: [
                       IconButton(
@@ -161,13 +185,20 @@ class _PanierScreenState extends State<PanierScreen> {
                         icon: const Icon(Icons.add_circle_outline),
                         onPressed: _enCours
                             ? null
-                            : () => _executer(() => _api.changerQuantite(ligne.key, ligne.quantite + 1)),
+                            : () => _executer(
+                                () => _api.changerQuantite(
+                                  ligne.key,
+                                  ligne.quantite + 1,
+                                ),
+                              ),
                       ),
                       const Spacer(),
                       IconButton(
                         tooltip: 'Supprimer',
                         icon: const Icon(Icons.delete_outline),
-                        onPressed: _enCours ? null : () => _executer(() => _api.retirer(ligne.key)),
+                        onPressed: _enCours
+                            ? null
+                            : () => _executer(() => _api.retirer(ligne.key)),
                       ),
                     ],
                   ),
@@ -188,7 +219,10 @@ class _PanierScreenState extends State<PanierScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _ligneTotal('Vins (${panier.nbArticles})', euros(panier.totalArticles)),
+            _ligneTotal(
+              'Vins (${panier.nbArticles})',
+              euros(panier.totalArticles),
+            ),
             _ligneTotal('Livraison', euros(panier.totalLivraison)),
             _ligneTotal('Total TTC', euros(panier.total), gras: true),
             const SizedBox(height: 12),
@@ -206,10 +240,16 @@ class _PanierScreenState extends State<PanierScreen> {
   }
 
   Widget _ligneTotal(String libelle, String montant, {bool gras = false}) {
-    final style = TextStyle(fontWeight: gras ? FontWeight.bold : FontWeight.normal, fontSize: gras ? 18 : 14);
+    final style = TextStyle(
+      fontWeight: gras ? FontWeight.bold : FontWeight.normal,
+      fontSize: gras ? 18 : 14,
+    );
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [Text(libelle, style: style), Text(montant, style: style)],
+      children: [
+        Text(libelle, style: style),
+        Text(montant, style: style),
+      ],
     );
   }
 }

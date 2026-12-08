@@ -16,7 +16,8 @@ String stripHtml(String s) => s
     .trim();
 
 /// Formate un montant en euros à la française : 16,90 €
-String euros(double montant) => '${montant.toStringAsFixed(2).replaceAll('.', ',')} €';
+String euros(double montant) =>
+    '${montant.toStringAsFixed(2).replaceAll('.', ',')} €';
 
 /// Produit de la boutique, construit à partir du JSON de la Store API.
 class Product {
@@ -34,6 +35,7 @@ class Product {
     required this.hasOptions,
     required this.categoryIds,
     required this.sku,
+    required this.variation,
   });
 
   final int id;
@@ -57,11 +59,13 @@ class Product {
   final bool hasOptions;
   final List<int> categoryIds;
   final String sku;
+  final String variation;
 
   factory Product.fromJson(Map<String, dynamic> json) {
     final prices = json['prices'] as Map<String, dynamic>;
     final unit = prices['currency_minor_unit'] as int;
-    double toEuros(String? v) => v == null || v.isEmpty ? 0 : int.parse(v) / pow(10, unit);
+    double toEuros(String? v) =>
+        v == null || v.isEmpty ? 0 : int.parse(v) / pow(10, unit);
     final images = (json['images'] as List? ?? [])
         .map((i) => ApiClient.corrigerUrl(i['src'] as String?))
         .whereType<String>()
@@ -79,8 +83,11 @@ class Product {
       onSale: json['on_sale'] ?? false,
       inStock: json['is_in_stock'] ?? true,
       hasOptions: json['has_options'] ?? false,
-      categoryIds: (json['categories'] as List? ?? []).map((c) => c['id'] as int).toList(),
+      categoryIds: (json['categories'] as List? ?? [])
+          .map((c) => c['id'] as int)
+          .toList(),
       sku: json['sku'] ?? '',
+      variation: stripHtml(json['variation'] as String? ?? ''),
     );
   }
 

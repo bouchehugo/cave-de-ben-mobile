@@ -30,31 +30,41 @@ class ApiClient {
   String? cartToken;
 
   Map<String, String> get _headers => {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-        'Cart-Token': ?cartToken,
-      };
+    'Accept': 'application/json',
+    'Content-Type': 'application/json',
+    'Cart-Token': ?cartToken,
+  };
 
   /// GET sur la Store API. Renvoie la réponse brute (utile pour lire les en-têtes).
   Future<http.Response> get(String chemin) async {
-    final res = await _envoyer(() => http.get(Uri.parse('$store$chemin'), headers: _headers));
+    final res = await _envoyer(
+      () => http.get(Uri.parse('$store$chemin'), headers: _headers),
+    );
     return res;
   }
 
   /// POST JSON sur la Store API. Renvoie le corps décodé.
   Future<dynamic> post(String chemin, Map<String, dynamic> corps) async {
     final res = await _envoyer(
-      () => http.post(Uri.parse('$store$chemin'), headers: _headers, body: jsonEncode(corps)),
+      () => http.post(
+        Uri.parse('$store$chemin'),
+        headers: _headers,
+        body: jsonEncode(corps),
+      ),
     );
     return jsonDecode(res.body);
   }
 
-  Future<http.Response> _envoyer(Future<http.Response> Function() requete) async {
+  Future<http.Response> _envoyer(
+    Future<http.Response> Function() requete,
+  ) async {
     final http.Response res;
     try {
       res = await requete().timeout(const Duration(seconds: 15));
     } catch (_) {
-      throw ApiException('Impossible de joindre la boutique. Vérifiez la connexion.');
+      throw ApiException(
+        'Impossible de joindre la boutique. Vérifiez la connexion.',
+      );
     }
     cartToken = res.headers['cart-token'] ?? cartToken;
     if (res.statusCode >= 400) {
@@ -83,10 +93,13 @@ class ApiClient {
     final hote = image.host;
     if (hote == 'localhost' || hote == '127.0.0.1' || hote.endsWith('.local')) {
       final base = Uri.parse(baseUrl);
-      return image.replace(scheme: base.scheme, host: base.host, port: base.port).toString();
+      return image
+          .replace(scheme: base.scheme, host: base.host, port: base.port)
+          .toString();
     }
     return url;
   }
 
-  static String _sansHtml(String s) => s.replaceAll(RegExp(r'<[^>]*>'), '').trim();
+  static String _sansHtml(String s) =>
+      s.replaceAll(RegExp(r'<[^>]*>'), '').trim();
 }

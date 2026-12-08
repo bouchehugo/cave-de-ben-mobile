@@ -21,13 +21,20 @@ class PanierApi {
 
   /// POST /cart/add-item : ajouter un vin (réponse 201).
   Future<Panier> ajouter(int productId, {int quantite = 1}) async {
-    final json = await _api.post('/cart/add-item', {'id': productId, 'quantity': quantite});
+    if (_api.cartToken == null) await lire();
+    final json = await _api.post('/cart/add-item', {
+      'id': productId,
+      'quantity': quantite,
+    });
     return Panier.fromJson(json as Map<String, dynamic>);
   }
 
   /// POST /cart/update-item : changer la quantité d'une ligne.
   Future<Panier> changerQuantite(String key, int quantite) async {
-    final json = await _api.post('/cart/update-item', {'key': key, 'quantity': quantite});
+    final json = await _api.post('/cart/update-item', {
+      'key': key,
+      'quantity': quantite,
+    });
     return Panier.fromJson(json as Map<String, dynamic>);
   }
 

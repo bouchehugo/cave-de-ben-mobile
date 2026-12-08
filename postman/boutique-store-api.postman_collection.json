@@ -1,0 +1,1050 @@
+{
+  "info": {
+    "name": "La Cave de Ben - Store API (parcours complet)",
+    "description": "Collection du cours CMS, e-commerce et mobile.\n\n**But** : comprendre chaque requête dans Postman avant de l'écrire en Dart dans l'app Flutter `cave_de_ben`.\n\n**Mode d'emploi**\n1. Vérifier la variable `baseUrl` (onglet *Variables* de la collection).\n2. Lancer les requêtes **dans l'ordre**, ou toute la collection avec *Run*. Les scripts mémorisent seuls les identifiants et le jeton du panier dans les variables.\n3. Lire la description de chaque requête, puis la réponse : statut, en-têtes, corps.\n\n**Les 4 questions à se poser devant une requête**\n- Quelle **méthode** ? GET lit, POST envoie ou modifie.\n- Quelle **adresse** ? Chemin et paramètres.\n- Quels **en-têtes** ? `Content-Type`, `Cart-Token`.\n- Quel **corps** ? Le JSON envoyé (POST seulement).\n\nAttention : la requête 17 crée une vraie commande dans la boutique locale.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "cartToken",
+      "value": ""
+    },
+    {
+      "key": "productId",
+      "value": ""
+    },
+    {
+      "key": "productId2",
+      "value": ""
+    },
+    {
+      "key": "outOfStockId",
+      "value": ""
+    },
+    {
+      "key": "categoryId",
+      "value": ""
+    },
+    {
+      "key": "itemKey",
+      "value": ""
+    },
+    {
+      "key": "itemKey2",
+      "value": ""
+    },
+    {
+      "key": "paymentMethod",
+      "value": "bacs"
+    },
+    {
+      "key": "orderId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Découvrir l'API",
+      "description": "Où se trouve l'API et quelles familles de routes existent.",
+      "item": [
+        {
+          "name": "0. Index de l'API",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('La Store API est active', () => pm.expect(pm.response.json().namespaces).to.include('wc/store/v1'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wp-json"
+              ],
+              "raw": "{{baseUrl}}/wp-json"
+            },
+            "description": "Point de départ : WordPress liste ici toutes ses API.\n\nDans `namespaces`, repérer :\n- `wc/store/v1` : la **Store API**, publique, pensée pour une vitrine ou une app mobile ;\n- `wc/v3` : l'**API REST à clés**, réservée à l'administration (voir le dossier 5).\n\nUne app mobile n'utilise que la première."
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Catalogue (lecture libre)",
+      "description": "Des GET sans aucune authentification : la liste, la recherche, les catégories, le détail.",
+      "item": [
+        {
+          "name": "1. Liste des produits",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "const produits = pm.response.json();",
+                  "pm.test('La réponse est un tableau', () => pm.expect(produits).to.be.an('array').that.is.not.empty);",
+                  "pm.test('Chaque produit a un nom et un prix', () => produits.forEach(p => { pm.expect(p.name).to.be.a('string'); pm.expect(p.prices.price).to.match(/^\\d+$/); }));",
+                  "const simples = produits.filter(p => p.type === 'simple' && p.is_in_stock);",
+                  "if (simples[0]) pm.collectionVariables.set('productId', simples[0].id);",
+                  "if (simples[1]) pm.collectionVariables.set('productId2', simples[1].id);",
+                  "const epuise = produits.find(p => !p.is_in_stock);",
+                  "if (epuise) pm.collectionVariables.set('outOfStockId', epuise.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wp-json",
+                "wc",
+                "store",
+                "v1",
+                "products"
+              ],
+              "query": [
+                {
+                  "key": "per_page",
+                  "value": "50"
+                }
+              ],
+              "raw": "{{baseUrl}}/wp-json/wc/store/v1/products?per_page=50"
+            },
+            "description": "Renvoie un **tableau JSON** de produits. Aucune clé, aucun jeton : c'est une lecture publique, comme la page boutique du site.\n\nChamps utiles pour l'app :\n- `id`, `name`, `short_description` (contient du HTML) ;\n- `prices.price` : le prix **en centimes, sous forme de texte** (`\"1690\"` = 16,90 €). `prices.currency_minor_unit` donne le nombre de décimales ;\n- `images[0].thumbnail` : la vignette ;\n- `is_in_stock`, `has_options` (produit à options, par exemple un poids).\n\nLe script de l'onglet *Scripts* mémorise trois variables pour la suite : `productId` (un produit simple en stock), `productId2` (un second) et `outOfStockId` (un produit épuisé).\n\nDans l'app : `CatalogueApi.fetchProducts()` puis `Product.fromJson()`."
+          }
+        },
+        {
+          "name": "2. Pagination (2 produits par page)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Deux produits au plus', () => pm.expect(pm.response.json().length).to.be.at.most(2));",
+                  "pm.test('En-tête X-WP-Total présent', () => pm.response.to.have.header('X-WP-Total'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wp-json",
+                "wc",
+                "store",
+                "v1",
+                "products"
+              ],
+              "query": [
+                {
+                  "key": "per_page",
+                  "value": "2"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                }
+              ],
+              "raw": "{{baseUrl}}/wp-json/wc/store/v1/products?per_page=2&page=1"
+            },
+            "description": "Une API ne renvoie jamais tout d'un coup. `per_page` fixe la taille de la page, `page` son numéro.\n\nLe nombre total n'est pas dans le JSON mais dans les **en-têtes de la réponse** (onglet *Headers*) : `X-WP-Total` (nombre de produits) et `X-WP-TotalPages` (nombre de pages)."
+          }
+        },
+        {
+          "name": "3. Recherche",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Tous les résultats parlent de Chablis', () => pm.response.json().forEach(p => pm.expect((p.name + p.short_description + p.description).toLowerCase()).to.include('chablis')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wp-json",
+                "wc",
+                "store",
+                "v1",
+                "products"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "Chablis"
+                }
+              ],
+              "raw": "{{baseUrl}}/wp-json/wc/store/v1/products?search=Chablis"
+            },
+            "description": "`search` filtre sur le nom et la description. Les paramètres après le `?` s'appellent la *query string* ; on les sépare par `&`.\n\nAutres filtres à essayer : `orderby=price&order=asc`, `on_sale=true`, `min_price=1000` (en centimes)."
+          }
+        },
+        {
+          "name": "4. Catégories",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "const c = pm.response.json()[0];",
+                  "if (c) pm.collectionVariables.set('categoryId', c.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wp-json",
+                "wc",
+                "store",
+                "v1",
+                "products",
+                "categories"
+              ],
+              "raw": "{{baseUrl}}/wp-json/wc/store/v1/products/categories"
+            },
+            "description": "Les catégories de la boutique, avec le nombre de produits de chacune (`count`). Le script mémorise la première dans `categoryId`."
+          }
+        },
+        {
+          "name": "5. Produits d'une catégorie",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "const id = Number(pm.collectionVariables.get('categoryId'));",
+                  "pm.test('Tous les produits sont dans la catégorie', () => pm.response.json().forEach(p => pm.expect(p.categories.map(c => c.id)).to.include(id)));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wp-json",
+                "wc",
+                "store",
+                "v1",
+                "products"
+              ],
+              "query": [
+                {
+                  "key": "category",
+                  "value": "{{categoryId}}"
+                }
+              ],
+              "raw": "{{baseUrl}}/wp-json/wc/store/v1/products?category={{categoryId}}"
+            },
+            "description": "On réutilise `{{categoryId}}` mémorisé à la requête précédente. C'est tout l'intérêt des variables : enchaîner les requêtes sans recopier d'identifiant à la main."
+          }
+        },
+        {
+          "name": "6. Détail d'un produit",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('C\\'est le bon produit', () => pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('productId'))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wp-json",
+                "wc",
+                "store",
+                "v1",
+                "products",
+                "{{productId}}"
+              ],
+              "raw": "{{baseUrl}}/wp-json/wc/store/v1/products/{{productId}}"
+            },
+            "description": "L'identifiant est dans le **chemin** de l'adresse (et non après le `?`). La réponse est cette fois un **objet** `{ ... }` et non un tableau `[ ... ]`.\n\nEssayer avec un identifiant inconnu (`/products/999999`) : la boutique répond **404** avec un `code` et un `message`."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Panier (avec le Cart-Token)",
+      "description": "Le panier vit sur le serveur. On le retrouve grâce au jeton `Cart-Token`.",
+      "item": [
+        {
+          "name": "7. Panier (obtenir le Cart-Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('En-tête Cart-Token présent', () => pm.response.to.have.header('Cart-Token'));",
+                  "pm.collectionVariables.set('cartToken', pm.response.headers.get('Cart-Token'));",
+                  "pm.test('Le panier est vide', () => pm.expect(pm.response.json().items_count).to.eql(0));",
+                  "pm.collectionVariables.set('paymentMethod', pm.response.json().payment_methods[0]);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wp-json",
+                "wc",
+                "store",
+                "v1",
+                "cart"
+              ],
+              "raw": "{{baseUrl}}/wp-json/wc/store/v1/cart"
+            },
+            "description": "Le serveur ne sait pas qui nous sommes : pas de compte, pas de cookie. Il crée donc un panier vide et nous remet un **jeton**, dans l'en-tête de réponse `Cart-Token`.\n\nCe jeton est la clé du panier : tant qu'on le renvoie dans chaque requête, on retrouve le même panier. Le script le range dans la variable `cartToken`.\n\nÀ regarder aussi dans la réponse : `payment_methods`, la liste des moyens de paiement activés dans la boutique (mémorisée dans `paymentMethod`).\n\nDans l'app : `PanierApi.lire()` et le champ privé `cartToken`."
+          }
+        },
+        {
+          "name": "8. Ajouter sans jeton (doit répondre 401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refusé : 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Le message d\\'erreur est lisible', () => pm.expect(pm.response.json().message).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wp-json",
+                "wc",
+                "store",
+                "v1",
+                "cart",
+                "add-item"
+              ],
+              "raw": "{{baseUrl}}/wp-json/wc/store/v1/cart/add-item"
+            },
+            "description": "Une erreur voulue. Lire un panier est libre, mais le **modifier** demande une preuve : le `Cart-Token` (ou, dans un navigateur, un `Nonce`). Sans lui, la boutique refuse avec **401** et explique pourquoi dans `code` et `message`.\n\nToutes les erreurs de l'API ont cette forme : `{ code, message, data.status }`. L'app lit `message` pour l'afficher (`_verifier` dans `api_client.dart`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": {{productId}},\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "9. Ajouter au panier",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.headers.get('Cart-Token')) pm.collectionVariables.set('cartToken', pm.response.headers.get('Cart-Token'));",
+                  "const panier = pm.response.json();",
+                  "pm.test('Deux articles dans le panier', () => pm.expect(panier.items_count).to.eql(2));",
+                  "pm.collectionVariables.set('itemKey', panier.items[0].key);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Cart-Token",
+                "value": "{{cartToken}}"
+              }
+            ],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wp-json",
+                "wc",
+                "store",
+                "v1",
+                "cart",
+                "add-item"
+              ],
+              "raw": "{{baseUrl}}/wp-json/wc/store/v1/cart/add-item"
+            },
+            "description": "Premier **POST** : on envoie des données dans le **corps** de la requête (onglet *Body*), en JSON, et on l'annonce avec l'en-tête `Content-Type: application/json`.\n\nLe jeton part dans l'en-tête `Cart-Token`.\n\nRéponse **201 Created** : le panier complet et à jour. Le serveur a tout calculé (TVA, livraison, total) ; l'app n'a aucun calcul à faire. Chaque ligne a une `key` : c'est elle qui sert à modifier ou retirer la ligne (mémorisée dans `itemKey`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": {{productId}},\n  \"quantity\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "10. Panier (avec le jeton)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Deux articles dans le panier', () => pm.expect(pm.response.json().items_count).to.eql(2));",
+                  "const t = pm.response.json().totals;",
+                  "pm.test('Total TTC = articles + livraison + TVA', () => pm.expect(Number(t.total_price)).to.eql(Number(t.total_items) + Number(t.total_shipping) + Number(t.total_tax)));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Cart-Token",
+                "value": "{{cartToken}}"
+              }
+            ],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wp-json",
+                "wc",
+                "store",
+                "v1",
+                "cart"
+              ],
+              "raw": "{{baseUrl}}/wp-json/wc/store/v1/cart"
+            },
+            "description": "Même adresse qu'à la requête 7, mais avec le jeton : on retrouve nos deux articles.\n\nLire les totaux, tous **en centimes** :\n- `totals.total_items` : articles hors taxes ;\n- `totals.total_shipping` : livraison hors taxes ;\n- `totals.total_tax` : TVA ;\n- `totals.total_price` : total à payer TTC.\n\n`shipping_rates[0].shipping_rates` liste les modes de livraison proposés."
+          }
+        },
+        {
+          "name": "11. Changer la quantité",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Trois articles dans le panier', () => pm.expect(pm.response.json().items_count).to.eql(3));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Cart-Token",
+                "value": "{{cartToken}}"
+              }
+            ],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wp-json",
+                "wc",
+                "store",
+                "v1",
+                "cart",
+                "update-item"
+              ],
+              "raw": "{{baseUrl}}/wp-json/wc/store/v1/cart/update-item"
+            },
+            "description": "On désigne la ligne par sa `key` et on donne la nouvelle quantité. Dans l'app : les boutons + et - de l'écran panier (`changerQuantite`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"key\": \"{{itemKey}}\",\n  \"quantity\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "12. Ajouter un second produit",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 201', () => pm.response.to.have.status(201));",
+                  "const id = Number(pm.collectionVariables.get('productId2'));",
+                  "const ligne = pm.response.json().items.find(i => i.id === id);",
+                  "pm.test('La nouvelle ligne est là', () => pm.expect(ligne).to.be.an('object'));",
+                  "pm.collectionVariables.set('itemKey2', ligne.key);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Cart-Token",
+                "value": "{{cartToken}}"
+              }
+            ],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wp-json",
+                "wc",
+                "store",
+                "v1",
+                "cart",
+                "add-item"
+              ],
+              "raw": "{{baseUrl}}/wp-json/wc/store/v1/cart/add-item"
+            },
+            "description": "Un autre produit : le panier a maintenant deux lignes. Le script mémorise la `key` de cette nouvelle ligne dans `itemKey2`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": {{productId2}},\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "13. Retirer une ligne",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Une seule ligne restante', () => pm.expect(pm.response.json().items.length).to.eql(1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Cart-Token",
+                "value": "{{cartToken}}"
+              }
+            ],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wp-json",
+                "wc",
+                "store",
+                "v1",
+                "cart",
+                "remove-item"
+              ],
+              "raw": "{{baseUrl}}/wp-json/wc/store/v1/cart/remove-item"
+            },
+            "description": "On retire la ligne ajoutée à l'instant. Dans l'app : le bouton - quand la quantité vaut 1 (`retirerDuPanier`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"key\": \"{{itemKey2}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "14. Produit épuisé (doit répondre 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refusé : 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Code d\\'erreur : rupture de stock', () => pm.expect(pm.response.json().code).to.eql('woocommerce_rest_product_out_of_stock'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Cart-Token",
+                "value": "{{cartToken}}"
+              }
+            ],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wp-json",
+                "wc",
+                "store",
+                "v1",
+                "cart",
+                "add-item"
+              ],
+              "raw": "{{baseUrl}}/wp-json/wc/store/v1/cart/add-item"
+            },
+            "description": "Deuxième erreur voulue. **400** = la requête est comprise mais refusée pour une raison métier. Le `message` est écrit pour le client : l'app l'affiche tel quel.\n\nÀ retenir : 2xx = réussi, 4xx = la requête pose problème (400 refusée, 401 non autorisé, 404 introuvable), 5xx = le serveur est en panne.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": {{outOfStockId}},\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "15. Choisir la livraison en point relais",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "const choisi = pm.response.json().shipping_rates[0].shipping_rates.find(r => r.selected);",
+                  "pm.test('Le point relais est sélectionné', () => pm.expect(choisi.rate_id).to.eql('flat_rate:2'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Cart-Token",
+                "value": "{{cartToken}}"
+              }
+            ],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wp-json",
+                "wc",
+                "store",
+                "v1",
+                "cart",
+                "select-shipping-rate"
+              ],
+              "raw": "{{baseUrl}}/wp-json/wc/store/v1/cart/select-shipping-rate"
+            },
+            "description": "Les modes de livraison viennent de `shipping_rates` (requête 10). On choisit par `rate_id`. Le total est recalculé par le serveur.\n\nExercice : ajouter ce choix dans l'app (elle garde pour l'instant le mode proposé par défaut).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"package_id\": 0,\n  \"rate_id\": \"flat_rate:2\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Commande",
+      "description": "Du panier à la commande enregistrée dans WooCommerce.",
+      "item": [
+        {
+          "name": "16. Commande incomplète (doit répondre 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refusé : 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Cart-Token",
+                "value": "{{cartToken}}"
+              }
+            ],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wp-json",
+                "wc",
+                "store",
+                "v1",
+                "checkout"
+              ],
+              "raw": "{{baseUrl}}/wp-json/wc/store/v1/checkout"
+            },
+            "description": "Le serveur **revalide toujours** ce qu'il reçoit, même si l'app a déjà vérifié le formulaire : ici l'adresse e-mail manque, la commande est refusée.\n\nRègle de sécurité : la validation dans l'app sert au confort, celle du serveur sert à la sécurité.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"billing_address\": { \"first_name\": \"Camille\", \"last_name\": \"Martin\", \"address_1\": \"8 rue Réaumur\", \"city\": \"Paris\", \"postcode\": \"75002\", \"country\": \"FR\" },\n  \"shipping_address\": { \"first_name\": \"Camille\", \"last_name\": \"Martin\", \"address_1\": \"8 rue Réaumur\", \"city\": \"Paris\", \"postcode\": \"75002\", \"country\": \"FR\" },\n  \"payment_method\": \"{{paymentMethod}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "17. Commande",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "const commande = pm.response.json();",
+                  "pm.test('La commande a un numéro', () => pm.expect(commande.order_id).to.be.above(0));",
+                  "pm.test('Elle attend le virement', () => pm.expect(commande.status).to.eql('on-hold'));",
+                  "pm.collectionVariables.set('orderId', commande.order_id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Cart-Token",
+                "value": "{{cartToken}}"
+              }
+            ],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wp-json",
+                "wc",
+                "store",
+                "v1",
+                "checkout"
+              ],
+              "raw": "{{baseUrl}}/wp-json/wc/store/v1/checkout"
+            },
+            "description": "La requête qui transforme le panier en commande.\n\n- `billing_address` : facturation (avec `email`, obligatoire) ;\n- `shipping_address` : livraison ;\n- `payment_method` : un des codes renvoyés par le panier dans `payment_methods`. Ici `bacs` = virement bancaire. Un code non activé dans la boutique (par exemple `cod`, paiement à la livraison) est refusé.\n\nRéponse : `order_id` et `status`. Avec un virement, le statut est `on-hold` (en attente du paiement).\n\nVérifier ensuite dans WordPress : WooCommerce > Commandes. La commande y est, avec l'adresse et les articles.\n\nDans l'app : `CommandeApi.passer()` et l'écran `commande_screen.dart`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"billing_address\": { \"first_name\": \"Camille\", \"last_name\": \"Martin\", \"address_1\": \"8 rue Réaumur\", \"city\": \"Paris\", \"postcode\": \"75002\", \"country\": \"FR\", \"email\": \"test@example.com\", \"phone\": \"0100000000\" },\n  \"shipping_address\": { \"first_name\": \"Camille\", \"last_name\": \"Martin\", \"address_1\": \"8 rue Réaumur\", \"city\": \"Paris\", \"postcode\": \"75002\", \"country\": \"FR\" },\n  \"payment_method\": \"{{paymentMethod}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "18. Panier après la commande",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Le panier est vide', () => pm.expect(pm.response.json().items_count).to.eql(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Cart-Token",
+                "value": "{{cartToken}}"
+              }
+            ],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wp-json",
+                "wc",
+                "store",
+                "v1",
+                "cart"
+              ],
+              "raw": "{{baseUrl}}/wp-json/wc/store/v1/cart"
+            },
+            "description": "Le panier a été vidé par la commande. Le jeton, lui, reste valable pour un nouveau panier."
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Sécurité",
+      "description": "Pourquoi une app mobile n'embarque jamais de clé d'API d'administration.",
+      "item": [
+        {
+          "name": "19. API REST à clés (doit répondre 401 sans clé)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refusé sans clé', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "wp-json",
+                "wc",
+                "v3",
+                "orders"
+              ],
+              "raw": "{{baseUrl}}/wp-json/wc/v3/orders"
+            },
+            "description": "L'autre API de WooCommerce, `wc/v3`, permet de **tout** faire : lire les commandes de tous les clients, changer les prix, supprimer des produits. Elle exige une paire de clés (`ck_...` et `cs_...`) créée dans WooCommerce > Réglages > Avancé > API REST.\n\n**Ces clés ne vont jamais dans une app mobile** : une app se décompile et tout ce qu'elle contient se lit. Elles restent sur un serveur.\n\nC'est pour cela que l'app du cours n'utilise que la Store API : publique, limitée au parcours d'achat, sans secret à cacher."
+          }
+        }
+      ]
+    }
+  ]
+}

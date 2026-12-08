@@ -25,7 +25,10 @@ class CaveDeBenApp extends StatelessWidget {
           surface: creme,
         ),
         scaffoldBackgroundColor: creme,
-        appBarTheme: const AppBarTheme(backgroundColor: bordeaux, foregroundColor: Colors.white),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: bordeaux,
+          foregroundColor: Colors.white,
+        ),
       ),
       home: const CatalogueScreen(),
     );

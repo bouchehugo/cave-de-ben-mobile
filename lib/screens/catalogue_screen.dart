@@ -59,7 +59,11 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
     if (_chargement || _page >= _totalPages) return;
     setState(() => _chargement = true);
     try {
-      final resultat = await _api.fetchProducts(page: _page + 1, categoryId: _categorieChoisie);
+      final resultat = await _api.fetchProducts(
+        page: _page + 1,
+        categoryId: _categorieChoisie,
+      );
+      if (!mounted) return;
       setState(() {
         _produits.addAll(resultat.produits);
         _page++;
@@ -68,7 +72,7 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
         _erreur = null;
       });
     } catch (e) {
-      setState(() => _erreur = '$e');
+      if (mounted) setState(() => _erreur = '$e');
     } finally {
       if (mounted) setState(() => _chargement = false);
     }
@@ -142,10 +146,14 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
     if (_produits.isEmpty) {
       return RefreshIndicator(
         onRefresh: _recharger,
-        child: ListView(children: const [
-          SizedBox(height: 120),
-          Center(child: Text('Aucun vin dans cette catégorie pour le moment.')),
-        ]),
+        child: ListView(
+          children: const [
+            SizedBox(height: 120),
+            Center(
+              child: Text('Aucun vin dans cette catégorie pour le moment.'),
+            ),
+          ],
+        ),
       );
     }
 
@@ -192,7 +200,9 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
                         ? const CircularProgressIndicator()
                         : OutlinedButton(
                             onPressed: _pageSuivante,
-                            child: Text('Voir plus de vins (page ${_page + 1} / $_totalPages)'),
+                            child: Text(
+                              'Voir plus de vins (page ${_page + 1} / $_totalPages)',
+                            ),
                           ),
                 ],
               ),
@@ -250,12 +260,21 @@ class _CarteProduit extends StatelessWidget {
                       : Image.network(
                           product.imageUrl!,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => const Icon(Icons.wine_bar, size: 48),
+                          errorBuilder: (_, _, _) =>
+                              const Icon(Icons.wine_bar, size: 48),
                         ),
                   if (product.onSale)
-                    Positioned(top: 8, left: 8, child: _badge('Promo', theme.colorScheme.primary)),
+                    Positioned(
+                      top: 8,
+                      left: 8,
+                      child: _badge('Promo', theme.colorScheme.primary),
+                    ),
                   if (!product.inStock)
-                    Positioned(top: 8, right: 8, child: _badge('Épuisé', Colors.grey.shade700)),
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: _badge('Épuisé', Colors.grey.shade700),
+                    ),
                 ],
               ),
             ),
@@ -283,11 +302,19 @@ class _CarteProduit extends StatelessWidget {
 
   Widget _prix(ThemeData theme) {
     if (!product.inStock) {
-      return Text('Rupture de stock', style: TextStyle(color: Colors.grey.shade700));
+      return Text(
+        'Rupture de stock',
+        style: TextStyle(color: Colors.grey.shade700),
+      );
     }
     final prix = Text(
-      product.hasOptions ? 'à partir de ${product.priceLabel}' : product.priceLabel,
-      style: TextStyle(color: theme.colorScheme.secondary, fontWeight: FontWeight.bold),
+      product.hasOptions
+          ? 'à partir de ${product.priceLabel}'
+          : product.priceLabel,
+      style: TextStyle(
+        color: theme.colorScheme.secondary,
+        fontWeight: FontWeight.bold,
+      ),
     );
     if (!product.onSale) return prix;
     return Wrap(
@@ -295,7 +322,10 @@ class _CarteProduit extends StatelessWidget {
       children: [
         Text(
           product.regularPriceLabel,
-          style: const TextStyle(decoration: TextDecoration.lineThrough, color: Colors.grey),
+          style: const TextStyle(
+            decoration: TextDecoration.lineThrough,
+            color: Colors.grey,
+          ),
         ),
         prix,
       ],
@@ -303,8 +333,14 @@ class _CarteProduit extends StatelessWidget {
   }
 
   Widget _badge(String texte, Color couleur) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(color: couleur, borderRadius: BorderRadius.circular(4)),
-        child: Text(texte, style: const TextStyle(color: Colors.white, fontSize: 12)),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    decoration: BoxDecoration(
+      color: couleur,
+      borderRadius: BorderRadius.circular(4),
+    ),
+    child: Text(
+      texte,
+      style: const TextStyle(color: Colors.white, fontSize: 12),
+    ),
+  );
 }

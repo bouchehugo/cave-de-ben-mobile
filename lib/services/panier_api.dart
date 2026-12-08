@@ -1,9 +1,39 @@
+import 'dart:convert';
+
+import '../models/panier.dart';
+import 'api_client.dart';
+
 /// Panier enregistré dans WooCommerce (partie de Ben).
 ///
-/// À faire, avec ApiClient.instance (le Cart-Token est géré automatiquement) :
-/// - GET  /cart                   -> lire le panier (lignes, totaux en centimes)
-/// - POST /cart/add-item          -> { "id": 19, "quantity": 1 }      (réponse 201)
-/// - POST /cart/update-item       -> { "key": "...", "quantity": 3 }
-/// - POST /cart/remove-item       -> { "key": "..." }
-/// Un produit épuisé renvoie 400 avec un message : l'afficher tel quel (ApiException.message).
-class PanierApi {}
+/// Toutes les requêtes passent par ApiClient.instance, qui renvoie le Cart-Token
+/// à chaque appel : c'est lui qui permet à la boutique de retrouver notre panier.
+/// Chaque réponse contient le panier complet et à jour, déjà calculé par la boutique.
+/// En cas de refus (ex. produit épuisé -> 400), ApiClient lève une ApiException
+/// dont le message est celui de la boutique : l'écran l'affiche tel quel.
+class PanierApi {
+  final _api = ApiClient.instance;
+
+  /// GET /cart : lire le panier.
+  Future<Panier> lire() async {
+    final res = await _api.get('/cart');
+    return Panier.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+  }
+
+  /// POST /cart/add-item : ajouter un vin (réponse 201).
+  Future<Panier> ajouter(int productId, {int quantite = 1}) async {
+    final json = await _api.post('/cart/add-item', {'id': productId, 'quantity': quantite});
+    return Panier.fromJson(json as Map<String, dynamic>);
+  }
+
+  /// POST /cart/update-item : changer la quantité d'une ligne.
+  Future<Panier> changerQuantite(String key, int quantite) async {
+    final json = await _api.post('/cart/update-item', {'key': key, 'quantity': quantite});
+    return Panier.fromJson(json as Map<String, dynamic>);
+  }
+
+  /// POST /cart/remove-item : retirer une ligne.
+  Future<Panier> retirer(String key) async {
+    final json = await _api.post('/cart/remove-item', {'key': key});
+    return Panier.fromJson(json as Map<String, dynamic>);
+  }
+}

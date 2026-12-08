@@ -27,10 +27,8 @@ class _ProduitScreenState extends State<ProduitScreen> {
       final panier = await PanierApi().ajouter(widget.product.id);
       messages.showSnackBar(SnackBar(
         content: Text('Ajouté au panier (${panier.nbArticles} bouteille(s))'),
-        action: SnackBarAction(
-          label: 'Voir le panier',
-          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PanierScreen())),
-        ),
+        duration: const Duration(seconds: 3),
+        action: SnackBarAction(label: 'Voir le panier', onPressed: _ouvrirPanier),
       ));
     } on ApiException catch (e) {
       // ex. produit épuisé : la boutique répond 400 avec un message, on l'affiche tel quel
@@ -38,6 +36,13 @@ class _ProduitScreenState extends State<ProduitScreen> {
     } finally {
       if (mounted) setState(() => _ajoutEnCours = false);
     }
+  }
+
+  /// Ouvre le panier en retirant d'abord le message « Ajouté au panier »,
+  /// sinon il reste affiché par-dessus l'écran du panier.
+  void _ouvrirPanier() {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    Navigator.push(context, MaterialPageRoute(builder: (_) => const PanierScreen()));
   }
 
   @override
@@ -53,7 +58,7 @@ class _ProduitScreenState extends State<ProduitScreen> {
           IconButton(
             tooltip: 'Panier',
             icon: const Icon(Icons.shopping_cart_outlined),
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PanierScreen())),
+            onPressed: _ouvrirPanier,
           ),
         ],
       ),

@@ -26,6 +26,9 @@ class CaveDeBenApp extends StatelessWidget {
         ),
         scaffoldBackgroundColor: creme,
         appBarTheme: const AppBarTheme(backgroundColor: bordeaux, foregroundColor: Colors.white),
+        // cartes blanches sur fond crème, comme les fiches du site (sans la teinte rose de Material 3)
+        cardTheme: const CardThemeData(color: Colors.white, surfaceTintColor: Colors.transparent),
+        chipTheme: const ChipThemeData(backgroundColor: Colors.white),
       ),
       home: const CatalogueScreen(),
     );

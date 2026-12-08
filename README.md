@@ -70,11 +70,9 @@ Le bouton provisoire « Test : ajouter 2 Muscadet au panier » a été retiré :
 | --- | --- | --- |
 | ![Catalogue](captures/catalogue.png) | ![Fiche produit](captures/fiche-produit.png) | ![Panier](captures/panier.png) |
 
-| Commande | Confirmation |
-| --- | --- |
-| ![Formulaire de commande](captures/commande.png) | ![Confirmation](captures/confirmation.png) |
-
-La capture de **WooCommerce > Commandes** sera ajoutée avec la session d'administration du site. La commande n° 67 et la baisse du stock ont déjà été contrôlées dans la base WooCommerce.
+| Commande | Confirmation | WooCommerce > Commandes |
+| --- | --- | --- |
+| ![Formulaire de commande](captures/commande.png) | ![Confirmation](captures/confirmation.png) | ![Commande n° 67 dans WooCommerce, avec total et baisse du stock](captures/commande-admin.png) |
 
 ## Vérifications techniques
 
